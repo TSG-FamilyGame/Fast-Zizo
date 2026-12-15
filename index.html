@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>لعبة هروب زياد من لبنى</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1a237e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #game-container {
+      width: 100%;
+      max-width: 800px;
+      aspect-ratio: 4 / 3;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <script>
+// ==========================================
+// لعبة هروب زياد من لبنى (Phaser 3)
+// ==========================================
+
+class GameScene extends Phaser.Scene {
+  constructor() {
+    super('GameScene');
+  }
+
+  preload() {
+    this.load.on('loaderror', (fileObj) => {
+      console.warn('تعذر تحميل الملف:', fileObj.key, fileObj.url);
+    });
+
+    // محاولة تحميل الصور بامتداداتها المختلفة ومراعاة حالة الأحرف الكبيرة/الصغيرة على GitHub Pages
+    const assetKeys = [
+      'ziyad',
+      'lubna_worm',
+      'indomie_plate',
+      'indomie_cup',
+      'chicken_leg',
+      'whole_chicken',
+      'obstacle',
+      'balloon_castle',
+      'ziyad_castle_win'
+    ];
+
+    assetKeys.forEach((key) => {
+      this.load.image(key, 'assets/' + key + '.jpg');
+      this.load.image(key + '_JPG', 'assets/' + key + '.JPG');
+      this.load.image(key + '_jpeg', 'assets/' + key + '.jpeg');
+      this.load.image(key + '_png', 'assets/' + key + '.png');
+      this.load.image(key + '_PNG', 'assets/' + key + '.PNG');
+      // دعم وضع الصور في المجلد الرئيسي بجانب index.html كخيار احتياطي
+      this.load.image(key + '_root_jpg', key + '.jpg');
+      this.load.image(key + '_root_png', key + '.png');
+    });
+  }
+
+  // التحقق من تحميل الصورة الحقيقية بنجاح وبأبعاد صالحة، وإلا إنشاء رسم كرتوني احتياطي
+  resolveTexture(key) {
+    const candidates = [
+      key,
+      key + '_JPG',
+      key + '_jpeg',
+      key + '_png',
+      key + '_PNG',
+      key + '_root_jpg',
+      key + '_root_png'
+    ];
+    for (const candidate of candidates) {
+      if (this.textures.exists(candidate)) {
+        const tex = this.textures.get(candidate);
+        const src = tex ? tex.getSourceImage() : null;
+        if (
+          tex &&
+          tex.key !== '__MISSING' &&
+          tex.key !== '__DEFAULT' &&
+          src &&
+          src.width > 0 &&
+          src.height > 0
+        ) {
+          return candidate;
+        }
+      }
+    }
+    return this.createFallbackTexture(key);
+  }
+
+  createFallbackTexture(key) {
+    const fallbackKey = 'fallback_' + key;
+    if (this.textures.exists(fallbackKey)) return fallbackKey;
+
+    const gfx = this.make.graphics({ x: 0, y: 0, add: false });
+
+    if (key === 'ziyad') {
+      gfx.fillStyle(0xffcc99, 1);
+      gfx.fillCircle(45, 28, 20);
+      gfx.fillStyle(0x212121, 1);
+      gfx.fillEllipse(45, 14, 38, 16);
+      gfx.fillStyle(0x1e88e5, 1);
+      gfx.fillRoundedRect(25, 48, 40, 38, 10);
+      gfx.fillStyle(0x0d47a1, 1);
+      gfx.fillRoundedRect(28, 84, 14, 24, 5);
+      gfx.fillRoundedRect(48, 84, 14, 24, 5);
+      gfx.generateTexture(fallbackKey, 90, 112);
+    } else if (key === 'lubna_worm') {
+      gfx.fillStyle(0xec407a, 1);
+      gfx.fillCircle(30, 56, 22);
+      gfx.fillCircle(56, 52, 25);
+      gfx.fillCircle(84, 46, 28);
+      gfx.lineStyle(4, 0xad1457, 1);
+      gfx.lineBetween(78, 22, 72, 8);
+      gfx.lineBetween(92, 22, 98, 8);
+      gfx.fillStyle(0xffeb3b, 1);
+      gfx.fillCircle(72, 8, 5);
+      gfx.fillCircle(98, 8, 5);
+      gfx.generateTexture(fallbackKey, 120, 96);
+    } else if (key === 'indomie_plate' || key === 'indomie_cup') {
+      gfx.fillStyle(key === 'indomie_cup' ? 0xd32f2f : 0xff9800, 1);
+      gfx.fillRoundedRect(6, 12, 48, 38, 10);
+      gfx.fillStyle(0xfff176, 1);
+      gfx.fillRoundedRect(12, 16, 36, 12, 5);
+      gfx.generateTexture(fallbackKey, 60, 60);
+    } else if (key === 'chicken_leg' || key === 'whole_chicken') {
+      gfx.fillStyle(0x8d4925, 1);
+      gfx.fillEllipse(30, 30, key === 'whole_chicken' ? 48 : 36, 28);
+      gfx.fillStyle(0xf5f5f5, 1);
+      gfx.fillRoundedRect(44, 25, 12, 10, 4);
+      gfx.generateTexture(fallbackKey, 60, 60);
+    } else if (key === 'obstacle') {
+      gfx.fillStyle(0x6d4c41, 1);
+      gfx.fillRoundedRect(4, 8, 52, 48, 8);
+      gfx.lineStyle(3, 0x3e2723, 1);
+      gfx.strokeRoundedRect(4, 8, 52, 48, 8);
+      gfx.generateTexture(fallbackKey, 60, 60);
+    } else if (key === 'balloon_castle' || key === 'ziyad_castle_win') {
+      gfx.fillStyle(0xef5350, 1);
+      gfx.fillRect(30, 70, 160, 140);
+      gfx.fillStyle(0xffca28, 1);
+      gfx.fillTriangle(25, 70, 60, 20, 95, 70);
+      gfx.fillTriangle(125, 70, 160, 20, 195, 70);
+      gfx.fillStyle(0x42a5f5, 1);
+      gfx.fillRoundedRect(85, 130, 50, 80, 20);
+      gfx.generateTexture(fallbackKey, 220, 220);
+    } else {
+      gfx.fillStyle(0x4caf50, 1);
+      gfx.fillRoundedRect(0, 0, 64, 64, 12);
+      gfx.generateTexture(fallbackKey, 64, 64);
+    }
+
+    gfx.destroy();
+    return fallbackKey;
+  }
+
+  // عرض صورة زياد ولبنى الحقيقية بوضوح كامل دون قص أو تغطية الوجه بأشكال هندسية
+  buildDynamicAnimations() {
+    const ziyadTexKey = this.resolveTexture('ziyad');
+    if (!this.anims.exists('ziyad_run')) {
+      const src = this.textures.get(ziyadTexKey).getSourceImage();
+      const canvasTex = this.textures.createCanvas('ziyad_anim_sheet', 100 * 6, 124);
+      const ctx = canvasTex.getContext();
+
+      for (let frame = 0; frame < 6; frame++) {
+        const ox = frame * 100;
+        ctx.save();
+        ctx.translate(ox + 50, 54);
+
+        let tilt = 0;
+        let offsetY = 0;
+        let scaleX = 1;
+        let scaleY = 1;
+
+        if (frame < 4) {
+          const phase = (frame / 4) * Math.PI * 2;
+          tilt = Math.sin(phase) * 0.11;
+          offsetY = -Math.abs(Math.cos(phase)) * 5;
+          scaleX = 1 + Math.sin(phase) * 0.04;
+          scaleY = 1 - Math.sin(phase) * 0.04;
+        } else if (frame === 4) {
+          tilt = -0.18;
+          offsetY = -8;
+          scaleX = 0.94;
+          scaleY = 1.06;
+        } else {
+          tilt = 0.12;
+          offsetY = 3;
+          scaleX = 1.06;
+          scaleY = 0.95;
+        }
+
+        ctx.translate(0, offsetY);
+        ctx.rotate(tilt);
+        ctx.scale(scaleX, scaleY);
+
+        // رسم الصورة الحقيقية لزياد بوضوح مع الحفاظ على نسبتها
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-40, -46, 80, 88, 14);
+        ctx.clip();
+        if (src && src.width > 0 && src.height > 0) {
+          ctx.drawImage(src, -40, -46, 80, 88);
+        }
+        ctx.restore();
+
+        // إطار خفيف واضح حول الصورة
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = frame === 5 ? '#ff5252' : '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-40, -46, 80, 88, 14);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // أرجل متحركة أسفل الصورة لإظهار الركض والقفز
+        ctx.save();
+        ctx.translate(ox + 50, 98);
+        ctx.fillStyle = '#0d47a1';
+        if (frame < 4) {
+          const legSwing = Math.sin((frame / 4) * Math.PI * 2) * 14;
+          ctx.beginPath();
+          ctx.roundRect(-16 + legSwing * 0.5, 0, 12, 20, 5);
+          ctx.roundRect(4 - legSwing * 0.5, 0, 12, 20, 5);
+          ctx.fill();
+        } else if (frame === 4) {
+          ctx.beginPath();
+          ctx.roundRect(-20, -4, 14, 15, 5);
+          ctx.roundRect(6, -2, 14, 15, 5);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.roundRect(-15, 2, 12, 18, 5);
+          ctx.roundRect(3, 2, 12, 18, 5);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        canvasTex.add(frame, 0, ox, 0, 100, 124);
+      }
+      canvasTex.refresh();
+
+      this.anims.create({
+        key: 'ziyad_run',
+        frames: [
+          { key: 'ziyad_anim_sheet', frame: 0 },
+          { key: 'ziyad_anim_sheet', frame: 1 },
+          { key: 'ziyad_anim_sheet', frame: 2 },
+          { key: 'ziyad_anim_sheet', frame: 3 }
+        ],
+        frameRate: 12,
+        repeat: -1
+      });
+
+      this.anims.create({
+        key: 'ziyad_jump',
+        frames: [{ key: 'ziyad_anim_sheet', frame: 4 }],
+        frameRate: 1,
+        repeat: -1
+      });
+
+      this.anims.create({
+        key: 'ziyad_slow',
+        frames: [{ key: 'ziyad_anim_sheet', frame: 5 }],
+        frameRate: 1,
+        repeat: -1
+      });
+    }
+
+    const lubnaTexKey = this.resolveTexture('lubna_worm');
+    if (!this.anims.exists('lubna_chase')) {
+      const src = this.textures.get(lubnaTexKey).getSourceImage();
+      const canvasTex = this.textures.createCanvas('lubna_anim_sheet', 124 * 6, 104);
+      const ctx = canvasTex.getContext();
+
+      for (let frame = 0; frame < 6; frame++) {
+        const ox = frame * 124;
+        const isAttackFrame = frame >= 4;
+        const phase = (frame % 4) / 4 * Math.PI * 2;
+        const stretchX = isAttackFrame ? (frame === 4 ? 1.12 : 0.95) : 1 + Math.sin(phase) * 0.06;
+        const stretchY = isAttackFrame ? (frame === 4 ? 0.92 : 1.08) : 1 - Math.sin(phase) * 0.06;
+
+        ctx.save();
+        ctx.translate(ox + 62, 52);
+        ctx.scale(stretchX, stretchY);
+
+        // حلقات جسم الدودة خلف صورة لبنى
+        ctx.fillStyle = isAttackFrame ? '#d81b60' : '#ec407a';
+        ctx.beginPath();
+        ctx.arc(-34, Math.sin(phase) * 5, 18, 0, Math.PI * 2);
+        ctx.arc(-14, -Math.sin(phase) * 5, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // صورة لبنى الحقيقية بوضوح
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(16, 0, 36, 0, Math.PI * 2);
+        ctx.clip();
+        if (src && src.width > 0 && src.height > 0) {
+          ctx.drawImage(src, -20, -36, 72, 72);
+        }
+        ctx.restore();
+
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = isAttackFrame ? '#ffeb3b' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(16, 0, 36, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+
+        canvasTex.add(frame, 0, ox, 0, 124, 104);
+      }
+      canvasTex.refresh();
+
+      this.anims.create({
+        key: 'lubna_chase',
+        frames: [
+          { key: 'lubna_anim_sheet', frame: 0 },
+          { key: 'lubna_anim_sheet', frame: 1 },
+          { key: 'lubna_anim_sheet', frame: 2 },
+          { key: 'lubna_anim_sheet', frame: 3 }
+        ],
+        frameRate: 10,
+        repeat: -1
+      });
+
+      this.anims.create({
+        key: 'lubna_attack',
+        frames: [
+          { key: 'lubna_anim_sheet', frame: 4 },
+          { key: 'lubna_anim_sheet', frame: 5 }
+        ],
+        frameRate: 12,
+        repeat: -1
+      });
+    }
+  }
+
+  create() {
+    this.worldWidth = 36600;
+    this.physics.world.setBounds(0, 0, this.worldWidth, 600);
+
+    this.buildDynamicAnimations();
+
+    // الأرضية
+    this.ground = this.add.rectangle(this.worldWidth / 2, 570, this.worldWidth, 60, 0x4caf50);
+    this.physics.add.existing(this.ground, true);
+
+    // مستويات السرعة والحجم
+    this.stateLevel = 0;
+    this.levelConfig = {
+      '-3': { speed: 300, scaleX: 1.75, scaleY: 1.45, label: 'سمين جداً وبطيء جداً!' },
+      '-2': { speed: 350, scaleX: 1.50, scaleY: 1.30, label: 'سمين أكثر وبطيء متوسط' },
+      '-1': { speed: 400, scaleX: 1.25, scaleY: 1.15, label: 'سمين شوي وبطيء شوي' },
+      '0': { speed: 450, scaleX: 1.00, scaleY: 1.00, label: 'عادي' },
+      '1': { speed: 500, scaleX: 0.95, scaleY: 1.08, label: 'سريع شوي وقوي' },
+      '2': { speed: 550, scaleX: 0.90, scaleY: 1.15, label: 'سريع أكثر وأقوى' },
+      '3': { speed: 600, scaleX: 0.85, scaleY: 1.25, label: 'أسرع شيء وأقوى مستوى!' }
+    };
+
+    this.maxDangerSeconds = 6.0;
+    this.dangerTimer = 0;
+    this.obstacleStuckSeconds = 0; // عداد تأخير رد الفعل عند الاصطدام بعائق
+    this.obstacleReactionGrace = 1.1; // مهلة 1.1 ثانية قبل اندفاع لبنى السريع
+    this.isGameOver = false;
+    this.hasWon = false;
+
+    // شخصية زياد بصورته الحقيقية مع الرسوم المتحركة
+    this.ziyad = this.physics.add.sprite(350, 480, 'ziyad_anim_sheet', 0);
+    this.ziyad.setDisplaySize(88, 110);
+    this.ziyad.setCollideWorldBounds(true);
+    this.ziyad.setBounce(0.05);
+    this.ziyad.play('ziyad_run');
+
+    // شارة تعبير علوية فوق زياد فقط دون تغطية وجهه الحقيقي
+    this.ziyadExpressionTag = this.add.text(350, 412, '🏃‍♂️💨', {
+      fontSize: '20px'
+    }).setOrigin(0.5).setDepth(11);
+
+    // شخصية لبنى المطاردة بصورتها الحقيقية
+    this.lubna = this.physics.add.sprite(80, 480, 'lubna_anim_sheet', 0);
+    this.lubna.setDisplaySize(124, 104);
+    this.lubna.body.allowGravity = false;
+    this.lubna.setImmovable(true);
+    this.lubna.play('lubna_chase');
+
+    // شارة تعبير علوية فوق لبنى دون تغطية وجهها الحقيقي
+    this.lubnaExpressionTag = this.add.text(80, 412, '😈', {
+      fontSize: '22px'
+    }).setOrigin(0.5).setDepth(11);
+
+    // خط النهاية: القلعة البالونية
+    const castleTex = this.resolveTexture('balloon_castle');
+    this.finishCastle = this.physics.add.staticSprite(36350, 430, castleTex);
+    this.finishCastle.setDisplaySize(220, 220);
+    this.finishCastle.refreshBody();
+
+    // مجموعات الطعام والعقبات
+    this.foodGroup = this.physics.add.group({ allowGravity: false });
+    this.obstacles = this.physics.add.staticGroup();
+
+    this.spawnLevelElements();
+
+    // التصادمات
+    this.physics.add.collider(this.ziyad, this.ground);
+    this.physics.add.collider(this.ziyad, this.obstacles);
+    this.physics.add.overlap(this.ziyad, this.foodGroup, this.handleFoodCollision, null, this);
+    this.physics.add.overlap(this.ziyad, this.lubna, this.handleLubnaCatch, null, this);
+    this.physics.add.overlap(this.ziyad, this.finishCastle, this.handleWin, null, this);
+
+    // التحكم
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    this.input.on('pointerdown', () => this.tryJump());
+
+    // الكاميرا
+    this.cameras.main.setBounds(0, 0, this.worldWidth, 600);
+    this.cameras.main.startFollow(this.ziyad, true, 0.1, 0.1, -150, 0);
+
+    // واجهة المستخدم (HUD)
+    this.statusText = this.add.text(20, 20, 'الحالة: عادي', {
+      fontSize: '22px',
+      fill: '#ffffff',
+      backgroundColor: '#00000088',
+      padding: { x: 10, y: 6 }
+    }).setScrollFactor(0).setDepth(20);
+
+    this.progressText = this.add.text(20, 62, 'التقدم نحو القلعة: 0%', {
+      fontSize: '20px',
+      fill: '#ffeb3b',
+      backgroundColor: '#00000088',
+      padding: { x: 10, y: 5 }
+    }).setScrollFactor(0).setDepth(20);
+
+    this.dangerText = this.add.text(20, 102, '', {
+      fontSize: '22px',
+      fill: '#ff4444',
+      fontStyle: 'bold',
+      backgroundColor: '#000000aa',
+      padding: { x: 10, y: 6 }
+    }).setScrollFactor(0).setDepth(20).setVisible(false);
+  }
+
+  spawnLevelElements() {
+    const LOW_Y = 516;
+    const HIGH_Y = 340;
+
+    const pattern = [
+      { offset: 450, y: LOW_Y, type: 'indomie_plate' },
+      { offset: 950, y: HIGH_Y, type: 'chicken_leg' },
+      { offset: 1500, y: LOW_Y, type: 'indomie_cup' },
+      { offset: 2050, y: HIGH_Y, type: 'whole_chicken' },
+      { offset: 2600, y: LOW_Y, type: 'indomie_plate' },
+      { offset: 3150, y: HIGH_Y, type: 'chicken_leg' },
+      { offset: 3700, y: LOW_Y, type: 'indomie_plate' },
+      { offset: 4250, y: HIGH_Y, type: 'whole_chicken' }
+    ];
+
+    const obstacleOffsets = [700, 1780, 2880, 3980];
+    const sectionLength = 4600;
+    const obstacleTex = this.resolveTexture('obstacle');
+
+    for (let baseX = 500; baseX < 35200; baseX += sectionLength) {
+      pattern.forEach((item) => {
+        const x = baseX + item.offset;
+        if (x < 35600) {
+          const foodTex = this.resolveTexture(item.type);
+          const food = this.foodGroup.create(x, item.y, foodTex);
+          food.setDisplaySize(54, 54);
+          food.setData('foodType', item.type);
+        }
+      });
+
+      obstacleOffsets.forEach((offset) => {
+        const x = baseX + offset;
+        if (x < 35600) {
+          const obs = this.obstacles.create(x, 515, obstacleTex);
+          obs.setDisplaySize(56, 56);
+          obs.refreshBody();
+        }
+      });
+    }
+  }
+
+  tryJump() {
+    if (this.isGameOver || this.hasWon) return;
+    if (this.ziyad.body.touching.down) {
+      const jumpPower = this.stateLevel < 0 ? -550 : -620;
+      this.ziyad.setVelocityY(jumpPower);
+    }
+  }
+
+  handleFoodCollision(ziyad, food) {
+    const type = food.getData('foodType');
+    food.destroy();
+
+    if (type === 'indomie_plate') {
+      this.stateLevel = Math.max(-3, this.stateLevel - 1);
+    } else if (type === 'indomie_cup') {
+      this.stateLevel = -3;
+    } else if (type === 'chicken_leg') {
+      this.stateLevel = Math.min(3, this.stateLevel + 1);
+    } else if (type === 'whole_chicken') {
+      this.stateLevel = 3;
+    }
+
+    this.applyStateEffects();
+  }
+
+  applyStateEffects() {
+    const cfg = this.levelConfig[String(this.stateLevel)];
+    this.statusText.setText(`الحالة: ${cfg.label}`);
+
+    this.tweens.add({
+      targets: this.ziyad,
+      displayWidth: 88 * cfg.scaleX,
+      displayHeight: 110 * cfg.scaleY,
+      duration: 220,
+      ease: 'Back.easeOut'
+    });
+
+    if (this.stateLevel >= 0) {
+      this.dangerTimer = 0;
+      this.dangerText.setVisible(false);
+    }
+  }
+
+  updateCharacterAnimationsAndTags(isJumping, isBlocked, isDanger) {
+    if (isJumping) {
+      if (this.ziyad.anims.currentAnim?.key !== 'ziyad_jump') {
+        this.ziyad.play('ziyad_jump', true);
+      }
+      this.ziyadExpressionTag.setText('😮✨');
+    } else if (isBlocked || isDanger) {
+      if (this.ziyad.anims.currentAnim?.key !== 'ziyad_slow') {
+        this.ziyad.play('ziyad_slow', true);
+      }
+      this.ziyadExpressionTag.setText('😰💦');
+    } else {
+      if (this.ziyad.anims.currentAnim?.key !== 'ziyad_run') {
+        this.ziyad.play('ziyad_run', true);
+      }
+      this.ziyad.anims.msPerFrame = Math.max(55, 110 - this.stateLevel * 12);
+      this.ziyadExpressionTag.setText(this.stateLevel > 0 ? '😎🔥' : '😤🏃');
+    }
+
+    const zx = this.ziyad.x;
+    const zy = this.ziyad.y;
+    const zh = this.ziyad.displayHeight;
+    this.ziyadExpressionTag.setPosition(zx, zy - zh * 0.62);
+
+    const isAttacking = isBlocked || isDanger;
+    if (isAttacking) {
+      if (this.lubna.anims.currentAnim?.key !== 'lubna_attack') {
+        this.lubna.play('lubna_attack', true);
+      }
+      this.lubnaExpressionTag.setText('🤤🍴');
+    } else {
+      if (this.lubna.anims.currentAnim?.key !== 'lubna_chase') {
+        this.lubna.play('lubna_chase', true);
+      }
+      this.lubnaExpressionTag.setText('😈👀');
+    }
+
+    this.lubnaExpressionTag.setPosition(this.lubna.x + 14, this.lubna.y - 60);
+  }
+
+  update(time, delta) {
+    if (this.isGameOver || this.hasWon) return;
+
+    const dt = delta / 1000;
+    const cfg = this.levelConfig[String(this.stateLevel)];
+
+    this.ziyad.setVelocityX(cfg.speed);
+
+    const pct = Math.min(100, Math.max(0, Math.round(((this.ziyad.x - 350) / (36350 - 350)) * 100)));
+    this.progressText.setText(`التقدم نحو القلعة: ${pct}%`);
+
+    if (Phaser.Input.Keyboard.JustDown(this.spaceKey) || Phaser.Input.Keyboard.JustDown(this.cursors.up)) {
+      this.tryJump();
+    }
+
+    const isJumping = !this.ziyad.body.touching.down;
+    const isBlockedByObstacle = this.ziyad.body.blocked.right || this.ziyad.body.touching.right;
+
+    if (isBlockedByObstacle) {
+      this.obstacleStuckSeconds += dt;
+
+      if (this.obstacleStuckSeconds <= this.obstacleReactionGrace) {
+        // فترة مهلة (1.1 ثانية) لرد الفعل والقفز فوق العائق قبل بدء اندفاع لبنى
+        const graceLeft = Math.max(0, this.obstacleReactionGrace - this.obstacleStuckSeconds);
+        this.dangerText.setVisible(true);
+        this.dangerText.setText(`⚠️ اقفز الآن! عائق أمامك (${graceLeft.toFixed(1)} ثانية قبل اندفاع لبنى)`);
+        // اقتراب بطيء جداً خلال فترة رد الفعل
+        this.lubna.x += 55 * dt;
+      } else {
+        // بعد انتهاء مهلة رد الفعل، تندفع لبنى بسرعة معتدلة تمنح فرصة إضافية للهروب
+        const lubnaRushSpeed = 165;
+        this.lubna.x += lubnaRushSpeed * dt;
+
+        const distance = Math.max(0, this.ziyad.x - this.lubna.x);
+        this.dangerText.setVisible(true);
+        this.dangerText.setText(`⚠️ انتبه! اقفز لتتجاوز العائق - لبنى تقترب (${Math.round(distance)}px)`);
+      }
+
+      if (this.lubna.x >= this.ziyad.x - 20) {
+        this.lubna.x = this.ziyad.x;
+        this.handleLubnaCatch();
+      }
+    } else {
+      // تصفير مؤقت العائق فور تجاوز العائق أو القفز فوقه
+      this.obstacleStuckSeconds = 0;
+
+      if (this.stateLevel < 0) {
+        const slowMultiplier = Math.abs(this.stateLevel) * 0.35 + 0.65;
+        this.dangerTimer += dt * slowMultiplier;
+
+        const remaining = Math.max(0, this.maxDangerSeconds - this.dangerTimer);
+        this.dangerText.setVisible(true);
+        this.dangerText.setText(`⚠️ خطر! لبنى تقترب: ${remaining.toFixed(1)} ثانية`);
+
+        const progress = Math.min(1, this.dangerTimer / this.maxDangerSeconds);
+        const targetLubnaX = Phaser.Math.Linear(this.ziyad.x - 280, this.ziyad.x - 20, progress);
+        this.lubna.x = Phaser.Math.Linear(this.lubna.x, targetLubnaX, 0.1);
+
+        if (this.dangerTimer >= this.maxDangerSeconds) {
+          this.lubna.x = this.ziyad.x;
+          this.handleLubnaCatch();
+        }
+      } else {
+        this.dangerText.setVisible(false);
+        const safeChaseX = this.ziyad.x - (290 + this.stateLevel * 35);
+        this.lubna.x = Phaser.Math.Linear(this.lubna.x, safeChaseX, 0.08);
+      }
+    }
+
+    this.lubna.y = 485 + Math.sin(time * 0.01) * 12;
+
+    this.updateCharacterAnimationsAndTags(isJumping, isBlockedByObstacle, this.stateLevel < 0);
+  }
+
+  handleLubnaCatch() {
+    if (this.isGameOver || this.hasWon) return;
+    this.isGameOver = true;
+    this.ziyad.setVelocity(0, 0);
+    this.ziyad.anims.stop();
+    this.lubna.anims.stop();
+
+    const cx = this.cameras.main.scrollX + 400;
+    this.add.rectangle(cx, 300, 620, 260, 0x000000, 0.85).setDepth(30);
+    this.add.text(cx, 260, 'أكلت لبنى زياد! 😱', {
+      fontSize: '36px',
+      fill: '#ff5252',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(31);
+
+    const retryBtn = this.add.text(cx, 340, 'اضغط لإعادة المحاولة 🔄', {
+      fontSize: '24px',
+      fill: '#ffffff',
+      backgroundColor: '#e53935',
+      padding: { x: 16, y: 8 }
+    }).setOrigin(0.5).setDepth(31).setInteractive({ useHandCursor: true });
+
+    retryBtn.on('pointerdown', () => this.scene.restart());
+  }
+
+  handleWin() {
+    if (this.hasWon || this.isGameOver) return;
+    this.hasWon = true;
+    this.ziyad.setVelocity(0, 0);
+    this.scene.start('WinScene');
+  }
+}
+
+class WinScene extends Phaser.Scene {
+  constructor() {
+    super('WinScene');
+  }
+
+  resolveWinCastleTexture() {
+    const candidates = [
+      'ziyad_castle_win',
+      'ziyad_castle_win_JPG',
+      'ziyad_castle_win_jpeg',
+      'ziyad_castle_win_png',
+      'ziyad_castle_win_PNG',
+      'ziyad_castle_win_root_jpg',
+      'ziyad_castle_win_root_png'
+    ];
+    for (const c of candidates) {
+      if (this.textures.exists(c)) {
+        const tex = this.textures.get(c);
+        const src = tex ? tex.getSourceImage() : null;
+        if (tex && tex.key !== '__MISSING' && tex.key !== '__DEFAULT' && src && src.width > 0) {
+          return c;
+        }
+      }
+    }
+    return 'fallback_ziyad_castle_win';
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#1e88e5');
+
+    const winTex = this.resolveWinCastleTexture();
+    const winImg = this.add.image(400, 290, winTex).setDisplaySize(40, 30);
+    this.tweens.add({
+      targets: winImg,
+      displayWidth: 440,
+      displayHeight: 330,
+      duration: 600,
+      ease: 'Back.easeOut'
+    });
+
+    this.add.text(400, 65, '🎉 مبروك! وصل زياد للقلعة البالونية! 🎉', {
+      fontSize: '30px',
+      fill: '#ffeb3b',
+      fontStyle: 'bold',
+      stroke: '#000000',
+      strokeThickness: 5
+    }).setOrigin(0.5);
+
+    const colors = [0xff5252, 0xffeb3b, 0x69f0ae, 0x40c4ff, 0xe040fb];
+    this.time.addEvent({
+      delay: 90,
+      loop: true,
+      callback: () => {
+        const x = Phaser.Math.Between(40, 760);
+        const color = Phaser.Utils.Array.GetRandom(colors);
+        const confetti = this.add.rectangle(x, -10, 12, 12, color);
+        this.tweens.add({
+          targets: confetti,
+          y: 620,
+          angle: Phaser.Math.Between(180, 540),
+          duration: Phaser.Math.Between(1800, 3000),
+          onComplete: () => confetti.destroy()
+        });
+      }
+    });
+
+    const playAgain = this.add.text(400, 545, 'العب مرة أخرى 🎮', {
+      fontSize: '24px',
+      fill: '#ffffff',
+      backgroundColor: '#43a047',
+      padding: { x: 18, y: 8 }
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+
+    playAgain.on('pointerdown', () => this.scene.start('GameScene'));
+  }
+}
+
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game-container',
+  width: 800,
+  height: 600,
+  backgroundColor: '#87ceeb',
+  physics: {
+    default: 'arcade',
+    arcade: {
+      gravity: { y: 1200 },
+      debug: false
+    }
+  },
+  scene: [GameScene, WinScene]
+};
+
+const game = new Phaser.Game(config);
+  </script>
+</body>
+</html>
