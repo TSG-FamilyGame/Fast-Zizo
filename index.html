@@ -30,7 +30,7 @@ reset();
 
 function jump(){
  if(state!=='play'){reset();return}
- if(z.y>=G){vy=-14} // قفزة قصيرة
+ if(z.y>=G){vy=-8.5} // قفزة قصيرة
 }
 addEventListener('touchstart',e=>{e.preventDefault();jump()},{passive:false});
 addEventListener('mousedown',jump);
@@ -52,7 +52,7 @@ function update(){
  score+=sp*0.05;
  // مدة اللعبة: 60 ثانية بأقصى سرعة، 90 ثانية بأبطأ سرعة
  progress+=dt/(90-lvl*5);
- vy+=1.2;z.y+=vy;
+ vy+=0.4;z.y+=vy;
  if(z.y>G){z.y=G;vy=0}
  spawnO--;spawnI--;
  if(spawnO<=0){spawnObstacle();spawnO=60+Math.random()*60+(14-sp)*5}
