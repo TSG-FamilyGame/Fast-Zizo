@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>زياد ولبنى</title>
+<style>
+html,body{margin:0;height:100%;background:#bfe9ff;overflow:hidden;touch-action:manipulation}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,G;
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;G=H*0.78}
+resize();addEventListener('resize',resize);
+
+const SPEEDS=[2,3,4,6,8,10,13]; // 3 للخلف، العادية، 3 للأمام
+let lvl,z,items,obst,score,hits,lumaX,over,t,spawnO,spawnI,vy;
+function reset(){
+ lvl=3;score=0;hits=0;over=false;t=0;
+ z={x:W*0.35,y:G,w:44,h:56};vy=0;
+ items=[];obst=[];spawnO=60;spawnI=200;
+ lumaX=-120;
+}
+reset();
+
+function jump(){
+ if(over){reset();return}
+ if(z.y>=G){vy=-Math.max(15,H*0.032)}
+}
+addEventListener('touchstart',e=>{e.preventDefault();jump()},{passive:false});
+addEventListener('mousedown',jump);
+addEventListener('keydown',e=>{if(e.code==='Space')jump()});
+
+function spawnObstacle(){obst.push({x:W+40,w:30+Math.random()*20,h:30+Math.random()*30})}
+function spawnItem(){
+ const r=Math.random();
+ let k=r<0.35?'leg':r<0.5?'chicken':r<0.8?'bowl':'cup';
+ items.push({x:W+40,y:G-60-Math.random()*70,k})
+}
+
+function update(){
+ if(over)return;
+ t++;
+ const sp=SPEEDS[lvl];
+ score+=sp*0.05;
+ vy+=0.9;z.y+=vy;
+ if(z.y>G){z.y=G;vy=0}
+ spawnO--;spawnI--;
+ if(spawnO<=0){spawnObstacle();spawnO=60+Math.random()*60+(14-sp)*5}
+ if(spawnI<=0){spawnItem();spawnI=180+Math.random()*120}
+ obst.forEach(o=>o.x-=sp*1.6);
+ items.forEach(i=>i.x-=sp*1.6);
+ obst=obst.filter(o=>o.x>-80);
+ items=items.filter(i=>i.x>-80);
+ // اصطدام بالعوائق
+ for(const o of obst){
+  if(!o.hit&&z.x+z.w>o.x&&z.x<o.x+o.w&&z.y>G-o.h){
+   o.hit=true;hits++;
+   if(hits>=2){over=true}
+  }
+ }
+ // أكل الأشياء
+ for(const i of items){
+  if(!i.done&&Math.abs(i.x-(z.x+22))<40&&Math.abs(i.y-(z.y-30))<50){
+   i.done=true;
+   if(i.k==='leg')lvl=Math.min(6,lvl+1);
+   if(i.k==='chicken')lvl=6;
+   if(i.k==='bowl')lvl=Math.max(0,lvl-1);
+   if(i.k==='cup')lvl=0;
+  }
+ }
+ items=items.filter(i=>!i.done);
+ // لبنى تقترب حسب الاصطدامات والسرعة
+ const target=hits===0?-120:(hits===1?z.x-170:z.x-10);
+ lumaX+=(target-lumaX)*0.05;
+ if(hits<2&&lvl<3&&lumaX<z.x-120)lumaX+=0.3*(3-lvl);
+}
+
+function emoji(s,x,y,size){ctx.font=size+'px serif';ctx.textAlign='center';ctx.fillText(s,x,y)}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#8be28b';ctx.fillRect(0,G,W,H-G);
+ // زياد
+ emoji('🧒',z.x+22,z.y,56);
+ // لبنى: رأس بنت وجسم دودة
+ if(lumaX>-100){
+  for(let i=1;i<=4;i++)emoji('🟣',lumaX-i*22,G-6+Math.sin(t*0.3+i)*5,30);
+  emoji('👧',lumaX,G,52);
+ }
+ // العوائق
+ ctx.fillStyle='#7a4b2a';
+ obst.forEach(o=>ctx.fillRect(o.x,G-o.h,o.w,o.h));
+ // الأشياء
+ items.forEach(i=>{
+  const s={leg:'🍗',chicken:'🐔',bowl:'🍜',cup:'🥤'}[i.k];
+  emoji(s,i.x,i.y,i.k==='chicken'?54:40)
+ });
+ ctx.fillStyle='#000';ctx.font='22px sans-serif';ctx.textAlign='right';
+ ctx.fillText('النقاط: '+Math.floor(score),W-14,32);
+ ctx.fillText('السرعة: '+(lvl-3>0?'+':'')+(lvl-3),W-14,60);
+ ctx.fillText('الاصطدامات: '+hits+'/2',W-14,88);
+ if(over){
+  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='34px sans-serif';
+  ctx.fillText('لبنى أكلت زياد!',W/2,H/2-10);
+  ctx.font='22px sans-serif';ctx.fillText('اضغط للعب من جديد',W/2,H/2+30);
+ }
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+loop();
+</script>
+</body>
+</html>
