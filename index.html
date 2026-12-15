@@ -18,7 +18,8 @@ function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;G=H*0.78}
 resize();addEventListener('resize',resize);
 
 const SPEEDS=[2,2.4,2.7,3,4,5,6]; // 3 للخلف، العادية، 3 للأمام
-const CHASE=0.0004; // قوة ملاحقة لبنى، زدها لتصير اللعبة أصعب
+// الإعدادات: JUMP قوة القفزة، GRAVITY الجاذبية، MAX_FALL أقصى سرعة نزول، CHASE قوة ملاحقة لبنى
+const JUMP=10.5,GRAVITY=0.3,MAX_FALL=4,CHASE=0.0004;
 let lvl,z,items,obst,score,gap,state,t,spawnO,spawnI,vy,progress,last;
 function reset(){
  lvl=3;score=0;state='play';t=0;progress=0;last=performance.now();
@@ -30,7 +31,7 @@ reset();
 
 function jump(){
  if(state!=='play'){reset();return}
- if(z.y>=G){vy=-8.5} // قفزة قصيرة
+ if(z.y>=G){vy=-JUMP} // قفزة قصيرة
 }
 addEventListener('touchstart',e=>{e.preventDefault();jump()},{passive:false});
 addEventListener('mousedown',jump);
@@ -52,7 +53,7 @@ function update(){
  score+=sp*0.05;
  // مدة اللعبة: 60 ثانية بأقصى سرعة، 90 ثانية بأبطأ سرعة
  progress+=dt/(90-lvl*5);
- vy+=0.4;z.y+=vy;
+ vy+=GRAVITY;if(vy>MAX_FALL)vy=MAX_FALL;z.y+=vy;
  if(z.y>G){z.y=G;vy=0}
  spawnO--;spawnI--;
  if(spawnO<=0){spawnObstacle();spawnO=60+Math.random()*60+(14-sp)*5}
