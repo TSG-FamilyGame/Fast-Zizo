@@ -22,7 +22,7 @@ const CHASE=0.0004; // قوة ملاحقة لبنى، زدها لتصير الل
 let lvl,z,items,obst,score,gap,state,t,spawnO,spawnI,vy,progress,last;
 function reset(){
  lvl=3;score=0;state='play';t=0;progress=0;last=performance.now();
- z={x:W*0.55,y:G,w:44,h:56};vy=0;
+ z={x:W*0.55,y:G,w:34,h:56};vy=0;
  gap=W*0.4; // المسافة بين لبنى وزياد
  items=[];obst=[];spawnO=60;spawnI=200;
 }
@@ -30,17 +30,17 @@ reset();
 
 function jump(){
  if(state!=='play'){reset();return}
- if(z.y>=G){vy=-13} // قفزة قصيرة
+ if(z.y>=G){vy=-12.5} // قفزة قصيرة
 }
 addEventListener('touchstart',e=>{e.preventDefault();jump()},{passive:false});
 addEventListener('mousedown',jump);
 addEventListener('keydown',e=>{if(e.code==='Space')jump()});
 
-function spawnObstacle(){obst.push({x:W+40,w:30+Math.random()*20,h:30+Math.random()*30})}
+function spawnObstacle(){obst.push({x:W+40,w:16+Math.random()*8,h:20+Math.random()*10})}
 function spawnItem(){
  const r=Math.random();
  let k=r<0.35?'leg':r<0.5?'chicken':r<0.8?'bowl':'cup';
- items.push({x:W+40,y:G-60-Math.random()*70,k})
+ items.push({x:W+40,y:Math.random()<0.5?G:G-75,k}) // إما على الأرض أو عالي
 }
 
 function update(){
@@ -52,7 +52,7 @@ function update(){
  score+=sp*0.05;
  // مدة اللعبة: 60 ثانية بأقصى سرعة، 90 ثانية بأبطأ سرعة
  progress+=dt/(90-lvl*5);
- vy+=0.9;z.y+=vy;
+ vy+=1.2;z.y+=vy;
  if(z.y>G){z.y=G;vy=0}
  spawnO--;spawnI--;
  if(spawnO<=0){spawnObstacle();spawnO=60+Math.random()*60+(14-sp)*5}
@@ -63,13 +63,13 @@ function update(){
  items=items.filter(i=>i.x>-80);
  // اصطدام بالعوائق: لبنى تقفز نحوه
  for(const o of obst){
-  if(!o.hit&&z.x+z.w>o.x&&z.x<o.x+o.w&&z.y>G-o.h){
+  if(!o.hit&&z.x+z.w-6>o.x&&z.x+6<o.x+o.w&&z.y>G-o.h+4){
    o.hit=true;gap-=Math.max(50,W*0.12);
   }
  }
  // أكل الأشياء
  for(const i of items){
-  if(!i.done&&Math.abs(i.x-(z.x+22))<40&&Math.abs(i.y-(z.y-30))<50){
+  if(!i.done&&Math.abs(i.x-(z.x+17))<40&&Math.abs(i.y-z.y)<32){
    i.done=true;
    if(i.k==='leg')lvl=Math.min(6,lvl+1);
    if(i.k==='chicken')lvl=6;
@@ -79,7 +79,7 @@ function update(){
  }
  items=items.filter(i=>!i.done);
  // لبنى تلاحقه دائماً: أبطأ = تقترب أكثر، أسرع = تبتعد
- gap=Math.min(W*0.6,gap-W*CHASE*(3-lvl));
+ gap=Math.min(W*0.6,gap-W*CHASE*(3.5-lvl));
  if(gap<=40){state='lose'}
  else if(progress>=1){state='win'}
 }
@@ -90,7 +90,7 @@ function draw(){
  ctx.clearRect(0,0,W,H);
  ctx.fillStyle='#8be28b';ctx.fillRect(0,G,W,H-G);
  // زياد
- emoji('🧒',z.x+22,z.y,56);
+ emoji('🧒',z.x+17,z.y,56);
  // لبنى: رأس بنت وجسم دودة
  const lx=z.x-gap;
  if(lx>-150){
